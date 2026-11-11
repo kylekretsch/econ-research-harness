@@ -5,7 +5,7 @@ It combines the practices applied economists have converged on for AI-assisted e
 
 - **Rules file** (`CLAUDE.md`): grounding rules, econometric conventions, and an 8-step research workflow.
 - **Grounded data layer**: immutable raw files → DuckDB-queryable **Parquet lake**, so every number comes from a query, not memory
-  (after Matt Clancy's [anti-hallucination setup](https://homeeconomics.substack.com/p/claude-code-for-research-preventing)).
+  ([anti-hallucination setup](https://homeeconomics.substack.com/p/claude-code-for-research-preventing)).
 - **Referee 2 audit agent**: an independent skeptic that re-derives headline numbers and checks identification
   (after Scott Cunningham's MixtapeTools "Referee 2" protocol).
 - **Skills** in the open SKILL.md format (as in [awesome-econ-ai-stuff](https://github.com/meleantonio/awesome-econ-ai-stuff)).
