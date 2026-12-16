@@ -22,7 +22,7 @@ def task_causal_ml_example(
     df = pd.read_parquet(src)
     common = dict(y="y", t="treat_post", fe=["state", "year"], cluster="state", seed=SEED)
 
-    # Linear first stages + absorbed state and year FE: Frisch-Waugh-Lovell says this reproduces TWFE (did_main.tex col 1).
+    # Linear first stages + absorbed state and year FE: Frisch-Waugh-Lovell says this reproduces TWFE and its CRV1 SE.
     dml = fit_causal_ml(df, estimator="dml", model_y="linear", model_t="linear", **common)
     # Causal forest: lets the effect vary with calendar year. Its SEs are EconML's (not clustered); see the table note.
     forest = fit_causal_ml(df, estimator="causal_forest", x=["year"], n_estimators=400, **common)
@@ -33,7 +33,7 @@ def task_causal_ml_example(
             heads=["Linear DML", "Causal forest DML"],
             notes=(
                 "State and year fixed effects absorbed by demeaning before estimation; cross-fitting folds grouped by state. "
-                "Column 1 matches TWFE in did\\_main.tex and its SEs are clustered by state. "
+                "Column 1 reproduces the TWFE estimate in did\\_main.tex; SEs clustered by state. "
                 "Column 2: SEs from EconML, not clustered; the effect may vary with calendar year "
                 "and the ATE averages over all state-years."
             ),

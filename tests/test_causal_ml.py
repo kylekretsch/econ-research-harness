@@ -52,6 +52,16 @@ def test_dml_with_fe_reproduces_twfe(panel):
     assert abs(res.ate - 2.0) < 3 * res.se  # true effect in the synthetic data
 
 
+def test_dml_matches_pyfixest_twfe_and_crv1_se(panel):
+    pf = pytest.importorskip("pyfixest")
+    df = panel.assign(region=panel.state.str[1].astype(int))
+    for fe, cluster in [(["state", "year"], "state"), (["state"], "state"), (["state", "year"], "region")]:
+        ref = pf.feols(f"y ~ treat_post | {'+'.join(fe)}", data=df, vcov={"CRV1": cluster})
+        res = fit_causal_ml(df, y="y", t="treat_post", fe=fe, cluster=cluster, model_y="linear", model_t="linear")
+        assert res.ate == pytest.approx(ref.coef()["treat_post"], abs=1e-10)
+        assert res.se == pytest.approx(ref.se()["treat_post"], rel=1e-8)
+
+
 def test_crv1_with_singleton_clusters_matches_econml_robust_se(cross_section):
     df = cross_section.assign(row=np.arange(len(cross_section)))
     res = fit_causal_ml(df, y="y", t="t", w=["w"], cluster="row", estimator="dml", model_y="linear", model_t="linear")

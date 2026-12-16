@@ -1,0 +1,18 @@
+\begin{threeparttable}
+\begin{tabular}{lcc}
+\toprule
+ & Linear DML & Causal forest DML \\
+ & (1) & (2) \\
+\midrule
+ATE & 1.933*** & 1.931*** \\
+ & (0.129) & (0.506) \\
+95\% CI & [1.680, 2.186] & [0.938, 2.923] \\
+\midrule
+Observations & 1,050 & 1,050 \\
+Clusters & 50 & 50 \\
+Standard errors & CRV1 by state & EconML default (not clustered) \\
+\bottomrule
+\end{tabular}
+\noindent\begin{minipage}{\linewidth}\smallskip\footnotesize
+State and year fixed effects absorbed by demeaning before estimation; cross-fitting folds grouped by state. Column 1 reproduces the TWFE estimate in did\_main.tex; SEs clustered by state. Column 2: SEs from EconML, not clustered; the effect may vary with calendar year and the ATE averages over all state-years. * p$<$0.1, ** p$<$0.05, *** p$<$0.01.\end{minipage}
+\end{threeparttable}

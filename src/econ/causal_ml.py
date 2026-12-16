@@ -11,11 +11,14 @@ Conventions (see CLAUDE.md):
 - `fe` columns are absorbed before EconML sees the data: the outcome, the treatment and the `w` controls are
   demeaned by every fixed effect (alternating projections, as in pyfixest). One-hot FE dummies would not work, because
   cross-fitting grouped by `cluster` holds whole units out, so a held-out unit's dummy is never estimated.
-  With `model_y="linear", model_t="linear"`, no `w` and no `x`, the "dml" estimate equals TWFE (Frisch-Waugh-Lovell).
+  With `model_y="linear", model_t="linear"`, no `w`, no `x`, and the unit FE nested in `cluster` (as in the example),
+  the "dml" estimate and its CRV1 SE equal pyfixest's TWFE (Frisch-Waugh-Lovell). Otherwise fold-specific intercepts
+  in cross-fitting make them differ slightly.
   Effect modifiers `x` are not demeaned. The "dr" estimator needs a discrete treatment, which demeaning would destroy,
   so it does not take `fe`: put unit-level covariates in `w` instead.
 - `cluster` is used two ways: cross-fitting folds never split a cluster (GroupKFold), and, for "dml", the reported
-  SE is cluster-robust (CRV1, same small-sample correction as pyfixest) and computed from the final-stage residuals.
+  SE is cluster-robust: CRV1 from the final-stage residuals, with pyfixest's small-sample correction
+  (absorbed FE counted unless nested in the cluster).
   EconML's own SEs for "causal_forest" and "dr" are not cluster-robust; the result says so in `se_type`.
 - Randomness (cross-fitting folds, forests) is seeded with `econ.config.SEED` unless `seed` is given.
 """
@@ -119,7 +122,17 @@ def demean(values: np.ndarray, fe_codes: list[np.ndarray], tol: float = 1e-10, m
     raise RuntimeError("fixed-effect demeaning did not converge")
 
 
-def _crv1_ate(est, cluster: np.ndarray, has_x: bool) -> tuple[float, float]:
+def _absorbed_df(fe_codes: list[np.ndarray], cluster: np.ndarray) -> int:
+    """Degrees of freedom used by absorbed FE, counted as pyfixest does.
+
+    One for the intercept, plus levels - 1 for each FE not nested in the cluster.
+    """
+    clust = pd.factorize(cluster)[0]
+    nested = [pd.Series(clust).groupby(codes).nunique().max() == 1 for codes in fe_codes]
+    return 1 + sum(int(codes.max()) for codes, is_nested in zip(fe_codes, nested) if not is_nested)
+
+
+def _crv1_ate(est, cluster: np.ndarray, has_x: bool, k_fe: int = 0) -> tuple[float, float]:
     """ATE and its cluster-robust (CRV1) SE from LinearDML's final stage: Y_res = (T_res * [1, X]) @ beta + u."""
     y_res, t_res, X, _ = est.residuals_
     y_res = np.ravel(y_res)
@@ -135,7 +148,7 @@ def _crv1_ate(est, cluster: np.ndarray, has_x: bool) -> tuple[float, float]:
     scores = np.zeros((codes.max() + 1, Z.shape[1]))
     np.add.at(scores, codes, Z * u[:, None])
     n, k, g = Z.shape[0], Z.shape[1], scores.shape[0]
-    vcov = bread @ (scores.T @ scores) @ bread * (g / (g - 1)) * ((n - 1) / (n - k))
+    vcov = bread @ (scores.T @ scores) @ bread * (g / (g - 1)) * ((n - 1) / (n - k - k_fe))
     grad = phi.mean(axis=0)
     return float(grad @ beta), float(np.sqrt(grad @ vcov @ grad))
 
@@ -195,8 +208,8 @@ def fit_causal_ml(
         T = T.astype(float)
     X = data[x].to_numpy(dtype=float) if x else None
     W = data[w].to_numpy(dtype=float) if w else None
+    codes = [pd.factorize(data[c])[0] for c in fe]
     if fe:
-        codes = [pd.factorize(data[c])[0] for c in fe]
         Y = demean(Y, codes)[:, 0]
         T = demean(T, codes)[:, 0]
         W = demean(W, codes) if W is not None else None
@@ -209,7 +222,7 @@ def fit_causal_ml(
 
     n_clusters = int(pd.Series(groups).nunique()) if cluster else None
     if estimator == "dml" and cluster and est.featurizer is None:
-        ate, se = _crv1_ate(est, groups, has_x=bool(x))
+        ate, se = _crv1_ate(est, groups, has_x=bool(x), k_fe=_absorbed_df(codes, groups) if fe else 0)
         se_type = f"CRV1 by {cluster}"
     else:
         inf = est.ate_inference(X) if x else est.ate_inference()
