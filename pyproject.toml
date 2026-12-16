@@ -11,6 +11,7 @@ dependencies = [
     "pyfixest>=0.30",
     "linearmodels>=6.0",
     "statsmodels>=0.14",
+    "econml>=0.17",
     "matplotlib>=3.8",
     "openpyxl",
     "pytask>=0.5",

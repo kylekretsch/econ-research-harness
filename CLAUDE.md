@@ -29,6 +29,9 @@ Every number you report must be traceable to code that ran against data in this 
 ## Econometric conventions
 
 - Default estimator library: `pyfixest` (feols/fepois, event studies, wild bootstrap). `linearmodels` for IV-GMM / panel extras.
+- ML causal estimators (double ML, causal forest, DR learner): `econ.causal_ml.fit_causal_ml` (EconML). Report them next to
+  the pyfixest benchmark, not instead of it; absorb FE with `fe=`, never as dummies (grouped cross-fitting holds units out);
+  state when SEs are EconML's unclustered ones.
 - Write pyfixest fixed effects **without spaces** (`| state+year`): pyfixest 0.60 mis-parses `state + year`, changing SEs and hiding FE rows in tables.
 - Cluster standard errors at the level of treatment assignment unless argued otherwise; state the choice.
 - Staggered DiD: do **not** rely on TWFE alone — report a heterogeneity-robust estimator (e.g. Callaway–Sant'Anna,

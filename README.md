@@ -23,12 +23,12 @@ CLAUDE.md                     rules + workflow Claude follows
   agents/referee2.md          audit subagent
   skills/
     ingest-data/              raw → Parquet lake → SOURCES.md
-    causal-estimate/          DiD/event study, staggered DiD, IV, RD, FE (pyfixest)
+    causal-estimate/          DiD/event study, staggered DiD, IV, RD, FE (pyfixest); DML/causal forest (EconML)
     robustness/               spec curve, placebos, wild bootstrap, RI
     lit-review/               verified citations only → refs.bib
     paper-output/             LaTeX with auto-generated number macros
     replicate/                clean rebuild + AEA-style REPLICATION.md
-src/econ/                     pytask tasks: ingest → clean → analysis
+src/econ/                     pytask tasks: ingest → clean → analysis; causal_ml.py wraps EconML
 data/{raw,lake,clean}/        + SOURCES.md registry
 output/{tables,figures}/      generated, never hand-edited
 paper/                        main.tex, refs.bib
@@ -48,6 +48,30 @@ claude          # start Claude Code in the project
 
 The bundled example is a synthetic 50-state staggered DiD with a true effect of **2.0**. TWFE and Gardner's `did2s`
 both recover ≈1.93 (SE ≈0.13). `cd paper && tectonic -X compile main.tex` builds the PDF. Replace it with your own data via the `ingest-data` skill.
+
+## Machine-learning estimators (EconML)
+
+`econ.causal_ml.fit_causal_ml` runs three [EconML](https://github.com/py-why/EconML) estimators behind one call and
+returns the ATE with SE, 95% CI, N and clusters, plus the fitted model for conditional (heterogeneous) effects:
+
+| `estimator=` | EconML class | Use it for |
+|---|---|---|
+| `"dml"` | `LinearDML` | Partially linear model with flexible controls; ATE, or effects linear in `x` |
+| `"causal_forest"` | `CausalForestDML` | Effects that vary non-linearly with `x` (needs at least one `x`) |
+| `"dr"` | `LinearDRLearner` | Binary/discrete treatment, doubly robust (outcome model + propensity) |
+
+```python
+from econ.causal_ml import fit_causal_ml, causal_ml_table
+res = fit_causal_ml(df, y="y", t="treat_post", fe=["state", "year"], cluster="state", estimator="dml")
+print(res.summary())                         # ATE, SE, CI, N, clusters
+cate = res.cate(grid)                        # with x=[...]: CATE and CI at each row of grid
+table_tex = causal_ml_table([res, ...])      # same threeparttable layout as pf.etable
+```
+
+- `fe` absorbs fixed effects by demeaning y, t and `w` first; `cluster` groups the cross-fitting folds and gives
+  CRV1 SEs for `"dml"`. EconML's own SEs for `"causal_forest"` and `"dr"` are not clustered (the result says so).
+- With linear first stages and only fixed effects, `"dml"` reproduces TWFE: `src/econ/task_causal_ml.py` shows this on
+  the example panel and writes `output/tables/causal_ml.tex` and `output/figures/cate_by_year.pdf`.
 
 ## Typical session
 

@@ -4,3 +4,12 @@ Append a dated entry each session: question, decisions, results (with producing 
 
 ## 2026-10-27 — Harness set up
 - Example pipeline: synthetic staggered DiD (true effect 2.0) → `src/econ/task_analysis.py` → `output/tables/did_main.tex`.
+
+## 2026-12-16 — EconML estimators added
+- New helper `src/econ/causal_ml.py` (`fit_causal_ml`, `causal_ml_table`) wrapping EconML LinearDML, CausalForestDML and
+  LinearDRLearner; example task `src/econ/task_causal_ml.py` → `output/tables/causal_ml.tex`, `output/figures/cate_by_year.pdf`.
+- Decision: absorb FE by demeaning, not dummies. With dummies, cross-fitting grouped by state never estimates a held-out
+  state's FE; that gave 1.840 (SE 0.590) instead of the TWFE 1.933.
+- Check on the example panel (built from `data/raw/example/example_panel.csv` with the `task_clean.py` rule):
+  linear DML 1.933 (CRV1 SE 0.128), equal to TWFE in `did_main.tex`; causal forest by year 1.931 (EconML SE 0.506, unclustered).
+  `pytask` itself was not run in this session; rerun it to regenerate the outputs.
